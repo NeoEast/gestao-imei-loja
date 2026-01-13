@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Gestão de IMEI NeoEast</title>
+
+<!-- 🔥 FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: linear-gradient(180deg, #020617, #0f172a);
+  color: #e5e7eb;
+  padding: 20px;
+}
+
+h1 {
+  text-align: center;
+  color: #38bdf8;
+  font-size: 28px;
+  margin-bottom: 30px;
+}
+
+section {
+  background: #020617;
+  padding: 20px;
+  border-radius: 15px;
+  margin-bottom: 25px;
+  box-shadow: 0 0 20px rgba(56,189,248,0.08);
+}
+
+h2 {
+  margin-bottom: 15px;
+  color: #e5e7eb;
+}
+
+input, button {
+  width: 100%;
+  padding: 12px;
+  margin: 6px 0;
+  border-radius: 8px;
+  border: none;
+  font-size: 14px;
+}
+
+input {
+  background: #0f172a;
+  color: #e5e7eb;
+}
+
+button {
+  background: #38bdf8;
+  color: #020617;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+button:hover {
+  opacity: 0.9;
+}
+
+button.venda {
+  background: #22c55e;
+  color: #022c22;
+  margin-top: 10px;
+}
+
+.card {
+  margin-top: 15px;
+  background: #020617;
+  padding: 15px;
+  border-radius: 12px;
+  border: 1px solid #1e293b;
+}
+
+.status-estoque {
+  color: #22c55e;
+  font-weight: bold;
+}
+
+.status-vendido {
+  color: #ef4444;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Sistema de Gestão de IMEI <span style="color:#38bdf8;">NeoEast</span></h1>
+
+<!-- CADASTRO -->
+<section>
+  <h2>Cadastrar IMEI</h2>
+  <input id="imei" placeholder="IMEI (15 dígitos)">
+  <input id="marca" placeholder="Marca">
+  <input id="modelo" placeholder="Modelo">
+  <input id="memoria" placeholder="Memória">
+  <input id="ano" placeholder="Ano do modelo">
+  <button onclick="cadastrarIMEI()">Cadastrar IMEI</button>
+</section>
+
+<!-- CONSULTA -->
+<section>
+  <h2>Consulta de IMEI</h2>
+  <input id="consultaImei" placeholder="Digite o IMEI">
+  <button onclick="consultarIMEI()">Consultar</button>
+  <div id="resultado"></div>
+</section>
+
+<script>
+/* 🔥 FIREBASE CONFIG */
+const firebaseConfig = {
+  apiKey: "SUA_API_KEY_AQUI",
+  authDomain: "gestao-imei-loja.firebaseapp.com",
+  projectId: "gestao-imei-loja"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+/* 📌 CADASTRAR IMEI */
+function cadastrarIMEI() {
+  const imei = document.getElementById("imei").value.trim();
+
+  if (!/^\d{15}$/.test(imei)) {
+    alert("IMEI inválido");
+    return;
+  }
+
+  db.collection("imei_database").doc(imei).set({
+    imei,
+    marca: marca.value,
+    modelo: modelo.value,
+    memoria: memoria.value,
+    ano: ano.value,
+    status: "EM ESTOQUE",
+    dataEntrada: new Date().toLocaleString(),
+    dataVenda: null
+  }).then(() => {
+    alert("IMEI cadastrado com sucesso");
+    document.querySelectorAll("input").forEach(i => i.value = "");
+  });
+}
+
+/* 🔍 CONSULTAR IMEI */
+function consultarIMEI() {
+  const imei = document.getElementById("consultaImei").value.trim();
+  const r = document.getElementById("resultado");
+
+  db.collection("imei_database").doc(imei).get().then(doc => {
+    if (!doc.exists) {
+      r.innerHTML = "<p>IMEI não encontrado</p>";
+      return;
+    }
+
+    const d = doc.data();
+
+    r.innerHTML = `
+      <div class="card">
+        <p><b>IMEI:</b> ${d.imei}</p>
+        <p><b>Marca:</b> ${d.marca}</p>
+        <p><b>Modelo:</b> ${d.modelo}</p>
+        <p><b>Memória:</b> ${d.memoria}</p>
+        <p><b>Ano:</b> ${d.ano}</p>
+        <p><b>Status:</b>
+          <span class="${d.status === 'VENDIDO' ? 'status-vendido' : 'status-estoque'}">
+            ${d.status}
+          </span>
+        </p>
+        <p><b>Entrada:</b> ${d.dataEntrada}</p>
+        ${d.dataVenda ? `<p><b>Venda:</b> ${d.dataVenda}</p>` : ""}
+        ${d.status === "EM ESTOQUE"
+          ? `<button class="venda" onclick="confirmarVenda('${d.imei}')">Confirmar Venda</button>`
+          : ""}
+      </div>
+    `;
+  });
+}
+
+/* 💰 CONFIRMAR VENDA */
+function confirmarVenda(imei) {
+  if (!confirm("Confirmar venda deste IMEI?")) return;
+
+  db.collection("imei_database").doc(imei).update({
+    status: "VENDIDO",
+    dataVenda: new Date().toLocaleString()
+  }).then(() => {
+    alert("Venda confirmada");
+    consultarIMEI();
+  });
+}
+</script>
+
+</body>
+</html>
